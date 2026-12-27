@@ -32,6 +32,25 @@ VITE_ACCOUNT_MAP='{"huf":["bank","card"],"portfolios":{"investments":"portfolio"
 
 All Vite settings become visible in the browser bundle. Never include credentials, tokens or passwords. Keep customized builds behind appropriate access controls. Use the clean defaults for public demos.
 
+## Runtime configuration
+
+The container serves a single build on port 80. Bind-mount a browser-readable script at `/usr/share/nginx/html/runtime.js` or serve it from a reverse proxy at `/runtime.js`. Serve that path without caching. Load the settings before the app module. Runtime values override the corresponding build defaults.
+
+```js
+globalThis.MERLEG_CONFIG = {
+  serverURL: 'https://budget.example/actual-api',
+  actualUrl: 'https://actual.example',
+  accountMap: { huf: ['bank'], portfolios: {}, family: [], health: [] },
+  budgetNotice: null
+};
+```
+
+All runtime settings are visible to the browser. Restrict access to customized deployments and never place credentials in this file. Keep private settings outside the build context.
+
+## Releases
+
+A published stable GitHub release tagged `vMAJOR.MINOR.PATCH` runs the tests, builds the container, checks the served frontend and publishes it to GHCR with the release tag and `latest`. Use a version tag or digest to roll back. Deployment remains under the operator's control.
+
 ## Build and host
 
 `npm run build` generates static assets in `dist/`. Use the same origin for the UI and portfolio proxy. The optional investments screen expects authenticated GET endpoints at `/portfolio/accounts`, `/portfolio/holdings` and `/portfolio/snapshots`. The latter two take `accountId`. Validate the Actual session on the server and restrict access to the intended portfolio before forwarding requests. Keep Wealthfolio credentials server-side. The frontend repository does not include server infrastructure.

@@ -20,3 +20,13 @@ test('HUF and family settings only apply to the configured accounts', () => {
   assert.equal(rows[1].value, null);
   assert.equal(policy.isKnownHufAccount('local'), true);
 });
+
+test('runtime settings select a site without carrying over the other origin', async () => {
+  const { resolveSettings } = await import('../src/settings.js');
+  const env = { VITE_ACTUAL_WEB_URL: 'https://other.example', VITE_BUDGET_NOTICE: '{"message":"old"}' };
+  const site = resolveSettings({serverURL: 'https://app.example/api', accountMap: {huf:['test']}, budgetNotice:null}, env);
+  assert.equal(site.actualUrl, site.serverURL);
+  assert.deepEqual(site.accountMap.huf, ['test']);
+  assert.equal(site.budgetNotice, null);
+  assert.equal(resolveSettings({actualUrl: 'https://other.example/app'}).actualUrl, 'https://other.example/app');
+});

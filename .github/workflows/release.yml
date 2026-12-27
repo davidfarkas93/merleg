@@ -1,0 +1,40 @@
+name: Publish container
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+  packages: write
+concurrency: merleg-release
+jobs:
+  publish:
+    if: github.event.release.prerelease == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build, test and smoke check
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+          docker build --pull --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
+            -t "$image:$GITHUB_REF_NAME" .
+          docker run -d --name smoke -p 127.0.0.1:8090:80 "$image:$GITHUB_REF_NAME"
+          trap 'docker rm -f smoke' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8090/ | grep -q '/runtime.js'
+          curl -fsS http://127.0.0.1:8090/runtime.js | cmp - public/runtime.js
+          docker exec smoke wget -q -O /dev/null http://127.0.0.1/runtime.js
+      - name: Publish release and rolling tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_REF_NAME"
+          docker tag "$IMAGE:$GITHUB_REF_NAME" "$IMAGE:latest"
+          docker push "$IMAGE:latest"

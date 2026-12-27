@@ -1,3 +1,5 @@
+import { accountMap } from './settings.js';
+
 // Only explicitly mapped accounts may contribute a HUF balance.
 export function accountPolicy({ huf = [], portfolios = {}, health = [], family = [] } = {}) {
   const HUF_IDS = new Set(huf);
@@ -40,7 +42,7 @@ export function accountPolicy({ huf = [], portfolios = {}, health = [], family =
 }
 
 export const { createWealthRows, isKnownHufAccount, HEALTH_IDS } =
-  accountPolicy(JSON.parse(import.meta.env?.VITE_ACCOUNT_MAP || '{}'));
+  accountPolicy(accountMap);
 
 export function summarizeWealth(rows) {
   const selected = rows.filter(r => r.selected);
