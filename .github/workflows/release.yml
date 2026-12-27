@@ -26,7 +26,14 @@ jobs:
             -t "$image:$GITHUB_REF_NAME" .
           docker run -d --name smoke -p 127.0.0.1:8090:80 "$image:$GITHUB_REF_NAME"
           trap 'docker rm -f smoke' EXIT
-          curl --retry 8 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8090/ | grep -q '/runtime.js'
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 3 http://127.0.0.1:8090/ -o "$RUNNER_TEMP/index.html"; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8090/ -o "$RUNNER_TEMP/index.html" || { docker logs smoke; exit 1; }
+          grep -q '/runtime.js' "$RUNNER_TEMP/index.html"
           curl -fsS http://127.0.0.1:8090/runtime.js | cmp - public/runtime.js
           docker exec smoke wget -q -O /dev/null http://127.0.0.1/runtime.js
       - name: Publish release and rolling tags
